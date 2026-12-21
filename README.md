@@ -33,11 +33,11 @@ $$Q = X W_Q,\quad K = X W_K,\quad V = X W_V \in \mathbb{R}^{B \times T \times d_
 
 Attention weights measure token-to-token affinity via scaled dot-product. Dividing by $\sqrt{d_h} = \sqrt{64} = 8$ keeps variance $\approx 1$ so `softmax` does not saturate. A lower-triangular buffer `tril` masks future tokens ($j > i$) to $-\infty$ before softmax:
 
-$$A = \text{Dropout}\!\left(\text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_h}} + M\right)\right) \in \mathbb{R}^{B \times T \times T}, \qquad M_{ij} = \begin{cases} 0 & i \ge j \\ -\infty & i < j \end{cases}$$
+$$A = \text{Dropout}\left(\text{softmax}\left(\frac{Q K^\top}{\sqrt{d_h}} + M\right)\right) \in \mathbb{R}^{B \times T \times T}, \qquad M_{ij} = \begin{cases} 0 & i \ge j \\ -\infty & i < j \end{cases}$$
 
 Each head outputs $A V \in \mathbb{R}^{B \times T \times d_h}$. `MultiHeadAttention` runs $H=6$ heads in parallel, concatenates them along the channel axis ($6 \times 64 = 384$), and projects back into the residual stream:
 
-$$\text{MHA}(X) = \text{Dropout}\!\big(\text{Concat}(\text{head}_1, \dots, \text{head}_H)\, W_O\big) \in \mathbb{R}^{B \times T \times C}$$
+$$\text{MHA}(X) = \text{Dropout}\big(\text{Concat}(\text{head}_1, \dots, \text{head}_H) W_O\big) \in \mathbb{R}^{B \times T \times C}$$
 
 **Example ($T = 2$, $d_h = 2$):** Given
 
@@ -50,12 +50,18 @@ Position 1 attends only to itself ($[0.2, 0.8]$); position 2 blends both ($0.5[0
 #### 3. Pre-LN Transformer Block & Feed-Forward Network (`Block` & `FeedFoward`)
 In `Block.forward`, `LayerNorm` is applied *before* each sub-layer, and residual connections (`x + ...`) let gradients flow directly back to early layers:
 
-$$X' = X + \text{MHA}(\text{LN}_1(X)), \qquad X'' = X' + \text{Dropout}\!\big(W_2\,\text{ReLU}(W_1\,\text{LN}_2(X') + b_1) + b_2\big)$$
+$$X' = X + \text{MHA}(\text{LN}_1(X)), \qquad X'' = X' + \text{Dropout}\big(W_2 \text{ReLU}(W_1 \text{LN}_2(X') + b_1) + b_2\big)$$
 
 Here `FeedFoward` expands the channel dimension $4\times$ ($384 \to 1536 \to 384$), giving each token independent per-position computation after attention has mixed information across positions. For example, if $X = [1.0, -0.5]$ and `MHA(LN_1(X))` outputs $[0.2, 0.3]$, the residual output is $X' = [1.2, -0.2]$; inside the MLP, $\text{ReLU}([-0.4, 0.8]) = [0.0, 0.8]$.
 
 #### 4. Cross-Entropy Loss & Optimization
-After $L=6$ blocks and final normalization `ln_f`, `lm_head` maps each position to vocabulary logits $Z = \text{LN}_f(X^{(L)})\, W_{\text{lm}} + b_{\text{lm}} \in \mathbb{R}^{B \times T \times |V|}$. Flattening to `(B*T, |V|)` = `(16384, 65)`, `F.cross_entropy(logits, targets)` minimizes:
+After $L=6$ blocks and final normalization `ln_f`, `lm_head` maps each position to vocabulary logits:
+
+```math
+Z = \text{LN}_f(X^{(L)}) W_{\text{lm}} + b_{\text{lm}} \in \mathbb{R}^{B \times T \times |V|}
+```
+
+Flattening to `(B*T, |V|)` = `(16384, 65)`, `F.cross_entropy(logits, targets)` minimizes:
 
 $$\mathcal{L} = -\frac{1}{BT} \sum_{b=1}^{B} \sum_{t=1}^{T} \log \frac{\exp(Z_{b,t,\, y_{b,t}})}{\sum_{v=1}^{|V|} \exp(Z_{b,t,v})}$$
 
