@@ -40,8 +40,11 @@ Each head outputs $A V \in \mathbb{R}^{B \times T \times d_h}$. `MultiHeadAttent
 $$\text{MHA}(X) = \text{Dropout}\!\big(\text{Concat}(\text{head}_1, \dots, \text{head}_H)\, W_O\big) \in \mathbb{R}^{B \times T \times C}$$
 
 **Example ($T = 2$, $d_h = 2$):** Given
+
 $$Q = \begin{bmatrix} 1.0 & 0.0 \\ 0.5 & 1.0 \end{bmatrix}, \quad K = \begin{bmatrix} 1.0 & 0.5 \\ 0.0 & 1.0 \end{bmatrix}, \quad V = \begin{bmatrix} 0.2 & 0.8 \\ 0.6 & 0.4 \end{bmatrix}$$
+
 $$\frac{QK^\top}{\sqrt{2}} + M \approx \begin{bmatrix} 0.707 & -\infty \\ 0.707 & 0.707 \end{bmatrix} \xrightarrow{\text{row softmax}} A = \begin{bmatrix} 1.0 & 0.0 \\ 0.5 & 0.5 \end{bmatrix} \implies A V = \begin{bmatrix} 0.2 & 0.8 \\ 0.4 & 0.6 \end{bmatrix}$$
+
 Position 1 attends only to itself ($[0.2, 0.8]$); position 2 blends both ($0.5[0.2, 0.8] + 0.5[0.6, 0.4] = [0.4, 0.6]$).
 
 #### 3. Pre-LN Transformer Block & Feed-Forward Network (`Block` & `FeedFoward`)
@@ -57,6 +60,7 @@ After $L=6$ blocks and final normalization `ln_f`, `lm_head` maps each position 
 $$\mathcal{L} = -\frac{1}{BT} \sum_{b=1}^{B} \sum_{t=1}^{T} \log \frac{\exp(Z_{b,t,\, y_{b,t}})}{\sum_{v=1}^{|V|} \exp(Z_{b,t,v})}$$
 
 **Concrete example:** On `input.txt` ($|V|=65$), untrained loss is $-\log(1/65) \approx 4.17$, and `5000` steps of `AdamW` (`lr=3e-4`) drive validation loss down to $\approx 1.48$. Plugging a 4-class logit vector $z_1 = [0.1, -0.5, 0.2, 1.2]$ with true target index $3$:
+
 $$e^{z_1} \approx [1.105,\; 0.607,\; 1.221,\; 3.320] \xrightarrow{\text{sum } = 6.253} \hat{y}_1 \approx [0.177,\; 0.097,\; 0.195,\; 0.531], \qquad \mathcal{L}_1 = -\ln(0.531) \approx 0.633$$
 
 ### License
