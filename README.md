@@ -35,10 +35,10 @@ Each `Head` projects $`X \in \mathbb{R}^{B \times T \times C}`$ into queries, ke
 Q = X W_Q,\quad K = X W_K,\quad V = X W_V \in \mathbb{R}^{B \times T \times d_h}
 ```
 
-Attention weights measure token-to-token affinity via scaled dot-product. Dividing by $`\sqrt{d_h} = \sqrt{64} = 8`$ keeps variance $`\approx 1`$ so `softmax` does not saturate. A lower-triangular buffer `tril` masks future tokens ($`j > i`$) to $`-\infty`$ before softmax:
+Attention weights measure token-to-token affinity via scaled dot-product. Dividing by $`\sqrt{d_h} = \sqrt{64} = 8`$ keeps variance $`\approx 1`$ so `softmax` does not saturate. A lower-triangular buffer `tril` masks future tokens ($`j \gt i`$) to $`-\infty`$ before softmax:
 
 ```math
-A = \text{Dropout}\left(\text{softmax}\left(\frac{Q K^\top}{\sqrt{d_h}} + M\right)\right) \in \mathbb{R}^{B \times T \times T}, \qquad M_{ij} = \begin{cases} 0 & i \ge j \\ -\infty & i < j \end{cases}
+A = \text{Dropout}\left(\text{softmax}\left(\frac{Q K^\top}{\sqrt{d_h}} + M\right)\right) \in \mathbb{R}^{B \times T \times T}, \qquad M_{ij} = \begin{cases} 0 & i \ge j \\ -\infty & i \lt j \end{cases}
 ```
 
 Each head outputs $`A V \in \mathbb{R}^{B \times T \times d_h}`$. `MultiHeadAttention` runs $`H=6`$ heads in parallel, concatenates them along the channel axis ($`6 \times 64 = 384`$), and projects back into the residual stream:
